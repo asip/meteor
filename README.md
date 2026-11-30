@@ -53,10 +53,6 @@ https://rubygems.org/gems/meteor
 
 https://github.com/asip/meteor/tree/master/demo
 
-## License
-
-Licensed under the LGPL V2.1.
-
 ## Author
 
  Yasumasa Ashida (<ys.ashida@gmail.com>)

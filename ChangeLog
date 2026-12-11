@@ -1,3 +1,8 @@
+== 0.9.47 / 2026-12-11 Yasumasa Ashida <ys.ashida@gmail.com>
+
+* Fix Meteor::Ml::Xhtml4::ParserImpl
+* Fix Meteor::Core::Kernel
+
 == 0.9.46 / 2026-08-06 Yasumasa Ashida <ys.ashida@gmail.com>
 
 * Refactor Meteor::Ml::(Html4|Xhtml4)::ParserImpl

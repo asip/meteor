@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    meteor (0.9.46)
+    meteor (0.9.47)
 
 GEM
   remote: https://rubygems.org/
@@ -47,7 +47,7 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
-  bundler (~> 4.1.0)
+  bundler (~> 4.1.2)
   meteor!
   minitest (~> 6.1.0)
   rubocop (~> 1.93.0)

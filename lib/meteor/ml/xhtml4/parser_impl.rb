@@ -194,7 +194,7 @@ module Meteor
             get_attr_value_r(elm, attr_name, RE_SELECTED_M1)
           elsif match?('multiple', attr_name) && match?('select', elm.name)
             get_attr_value_r(elm, attr_name, RE_MULTIPLE_M1)
-          elsif match?('diabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
+          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
             get_attr_value_r(elm, attr_name, RE_DISABLED_M1)
           elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
             get_attr_value_r(elm, attr_name, RE_CHECKED_M1)

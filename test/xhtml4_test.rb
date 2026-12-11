@@ -34,7 +34,7 @@ class Xhtml4Test < Minitest::Test
     # elm_text1['required'] = true
     elm_text1.attrs = { value: 'メモ', disabled: true, readonly: true }
     assert_equal('メモ', elm_text1['value'])
-    assert_equal('disabled', elm_text1['disabled'])
+    assert_equal('true', elm_text1['disabled'])
     assert_equal('true', elm_text1['readonly'])
   end
 

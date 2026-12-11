@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-require "#{File.dirname(__FILE__)}/test_helper.rb"
+require 'minitest/autorun'
 
-require 'test/unit'
-class MeteorTest < Test::Unit::TestCase
+require 'meteor'
+
+class MeteorTest < Minitest::Test
 end

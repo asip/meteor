@@ -11,10 +11,6 @@ module Meteor
         BR = '<br/>'
         BR_RE = '<br\\/>'
 
-        # MATCH_TAG_TWO = "textarea|option|pre"
-        # [Array] elements where line breaks do not need to be converted to <br> (改行を<br/>に変換する必要のない要素)
-        MATCH_TAG_TWO = %w[textarea option pre].freeze
-
         # [Array] boolean attributes (論理値で指定する属性)
         ATTR_BOOL = %w[disabled readonly checked selected multiple].freeze
 
@@ -63,7 +59,6 @@ module Meteor
         RE_MULTIPLE_R = Regexp.new(MULTIPLE_R)
 
         # RE_MATCH_TAG = Regexp.new(MATCH_TAG)
-        # RE_MATCH_TAG_TWO = Regexp.new(MATCH_TAG_TWO)
 
         #
         # initializer (イニシャライザ)

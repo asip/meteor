@@ -16,11 +16,6 @@ module Meteor
         # [Array] void elemets (空要素)
         MATCH_TAG = %w[br hr img input meta base].freeze
 
-        # MATCH_TAG_TWO = "textarea|option|pre"
-
-        # [Array] elements where line breaks do not need to be converted to <br> (改行を<br>に変換する必要のない要素)
-        MATCH_TAG_TWO = %w[textarea option pre].freeze
-
         # [Array] non-nestable elements (入れ子にできない要素)
         MATCH_TAG_NNE = %w[texarea select option form fieldset].freeze
 
@@ -71,7 +66,6 @@ module Meteor
         RE_GET_ATTRS_MAP2 = Regexp.new(GET_ATTRS_MAP2)
 
         # RE_MATCH_TAG = Regexp.new(MATCH_TAG)
-        # RE_MATCH_TAG_TWO = Regexp.new(MATCH_TAG_TWO)
 
         #
         # initializer (イニシャライザ)

@@ -56,6 +56,13 @@ module Meteor
       BR = '<br>'
       BR_RE = BR
 
+      # MATCH_TAG_TWO = "textarea|option|pre"
+
+      # [Array] elements where line breaks do not need to be converted to <br> (改行を<br>に変換する必要のない要素)
+      MATCH_TAG_TWO = %w[textarea option pre].freeze
+
+      # RE_MATCH_TAG_TWO = Regexp.new(MATCH_TAG_TWO)
+
       TABLE_FOR_ESCAPE_ = {
         '&' => '&amp;',
         '"' => '&quot;',
@@ -2070,7 +2077,7 @@ module Meteor
 
       private :unescape
 
-      def br_to_newline(content)
+      def br_to_newline(content, elm)
         return unless (elm.cx || !match?(MATCH_TAG_TWO, elm.name)) && content.include?(BR)
 
         # 「<br>」->「¥r?¥n」
@@ -2079,10 +2086,10 @@ module Meteor
 
       private :br_to_newline
 
-      def unescape_content(content, _elm)
+      def unescape_content(content, elm)
         content_ = unescape(content)
 
-        br_to_newline(content_)
+        br_to_newline(content, elm)
 
         content_
       end

@@ -18,8 +18,8 @@ class XmlTest < Minitest::Test
 
   def test_element_contenct
     elm9 = @root.element('hamachi', id: 'aa', id2: 'bb')
-    elm9.content = '\\1'
-    assert_equal('\\1', elm9.content)
+    elm9.content = '\1'
+    assert_equal('\1', elm9.content)
   end
 
   def test_inline_loop

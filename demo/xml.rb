@@ -43,7 +43,7 @@ elm9 = root.element('hamachi', id: 'aa', id2: 'bb')
 # elm1["id2"] = "cc"
 
 # elm8['mango'] = "mangoo"  # elm8.attr(manbo: "mangoo")
-elm9.content = '\\1' # elm9.content("\\1")
+elm9.content = '\1' # elm9.content("\1")
 
 # elm2.attr(id3: 'cc')
 

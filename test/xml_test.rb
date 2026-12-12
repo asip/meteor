@@ -34,9 +34,8 @@ class XmlTest < Minitest::Test
       elm_.flash
     end
     @root.flash
-    # rubocop:disable Layout/LineLength
+    # rubocop:disable-next Layout/LineLength
     result = '<kobe momo="0" eco="えま">0</kobe><kobe momo="1" eco="えま">1</kobe><kobe momo="2" eco="えま">2</kobe><kobe momo="3" eco="えま">3</kobe><kobe momo="4" eco="えま">4</kobe><kobe momo="5" eco="えま">5</kobe><kobe momo="6" eco="えま">6</kobe><kobe momo="7" eco="えま">7</kobe><kobe momo="8" eco="えま">8</kobe><kobe momo="9" eco="えま">9</kobe>'
-    # rubocop:enable Layout/LineLength
     assert_includes(@root.document, result)
   end
 

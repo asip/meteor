@@ -54,11 +54,10 @@ class XhtmlTest < Minitest::Test
       co_elm.flash
     end
     @root.flash
-    # rubocop:disable Layout/LineLength
+    # rubocop:disable-next Layout/LineLength
     result = '<select id="select2" name="select2" multiple="multiple">
         <option value="0">0</option><option value="1" selected="selected">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
       </select>'
-    # rubocop:enable Layout/LineLength
     assert_includes(@root.document, result)
   end
 

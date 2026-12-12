@@ -1,3 +1,7 @@
+== 0.9.48 / 2026-12-12 Yasumasa Ashida <ys.ashida@gmail.com>
+
+* Refactoring
+
 == 0.9.47 / 2026-12-11 Yasumasa Ashida <ys.ashida@gmail.com>
 
 * Fix Meteor::Ml::Xhtml4::ParserImpl

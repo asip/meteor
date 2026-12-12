@@ -38,7 +38,7 @@ class Xhtml4Test < Minitest::Test
     assert_equal('true', elm_text1['readonly'])
   end
 
-  def test_inline_loop
+  def test_inline_loop # rubocop:disable Metrics/MethodLength
     elm_select2 = @root.element('select', id: 'select2')
     elm_select2['multiple'] = true
     elm_option2 = elm_select2.element('option', id: 'option2')
@@ -55,14 +55,15 @@ class Xhtml4Test < Minitest::Test
       co_elm.flash
     end
     @root.flash
+    # rubocop:disable Layout/LineLength
     result = '<select id="select2" name="select2" multiple="multiple">
         <option value="0">0</option><option value="1" selected="selected">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
       </select>'
-    matched = @root.document.include?(result)
-    assert_equal(true, matched)
+    # rubocop:enable Layout/LineLength
+    assert_includes(@root.document, result)
   end
 
-  def test_loop
+  def test_loop # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
     elm_tr1 = @root.element('tr', id: 'loop')
     elm_ = @root.element(elm_tr1)
     elm_dt1_ = elm_.element(id: 'aa')
@@ -101,7 +102,6 @@ class Xhtml4Test < Minitest::Test
       </tr><tr id="loop" loop="9">
         <td id="aa">9</td><td id="bb">9</td><td id="cc">9</td>
       </tr>'
-    matched = @root.document.include?(result)
-    assert_equal(true, matched)
+    assert_includes(@root.document, result)
   end
 end

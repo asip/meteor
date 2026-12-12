@@ -22,7 +22,7 @@ class XmlTest < Minitest::Test
     assert_equal('\1', elm9.content)
   end
 
-  def test_inline_loop
+  def test_inline_loop # rubocop:disable Metrics/MethodLength
     elm7 = @root.element('kobe')
     elm_ = @root.element(elm7)
 
@@ -34,12 +34,13 @@ class XmlTest < Minitest::Test
       elm_.flash
     end
     @root.flash
+    # rubocop:disable Layout/LineLength
     result = '<kobe momo="0" eco="えま">0</kobe><kobe momo="1" eco="えま">1</kobe><kobe momo="2" eco="えま">2</kobe><kobe momo="3" eco="えま">3</kobe><kobe momo="4" eco="えま">4</kobe><kobe momo="5" eco="えま">5</kobe><kobe momo="6" eco="えま">6</kobe><kobe momo="7" eco="えま">7</kobe><kobe momo="8" eco="えま">8</kobe><kobe momo="9" eco="えま">9</kobe>'
-    matched = @root.document.include?(result)
-    assert_equal(true, matched)
+    # rubocop:enable Layout/LineLength
+    assert_includes(@root.document, result)
   end
 
-  def test_loop
+  def test_loop # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
     elm1 = @root.element('test', manbo: 'manbo')
 
     elm_ = @root.element(elm1)
@@ -79,7 +80,6 @@ class XmlTest < Minitest::Test
   <test manbo="mbo">
     <tech mono="mono2">komaneti</tech>
   </test>'
-    matched = @root.document.include?(result)
-    assert_equal(true, matched)
+    assert_includes(@root.document, result)
   end
 end

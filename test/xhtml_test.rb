@@ -10,6 +10,11 @@ class XhtmlTest < Minitest::Test
     @root = Meteor::Elements.get('/ml/sample_xhtml')
   end
 
+  def test_analyze
+    assert_equal('utf-8', @root.charset)
+    assert_equal('text/html', @root.content_type)
+  end
+
   def test_element_attribute
     elm_hello = @root.element(id: 'hello')
     # elm_hello.attr(class: 'red')

@@ -10,6 +10,11 @@ class XmlTest < Minitest::Test
     @root = Meteor::Elements.get('/ml/sample')
   end
 
+  def test_analyze
+    assert_nil(@root.charset)
+    assert_equal('text/xml', @root.content_type)
+  end
+
   def test_element_attribute
     elm9 = @root.element('hamachi', id: 'aa', id2: 'bb')
     elm9['class'] = 'red'

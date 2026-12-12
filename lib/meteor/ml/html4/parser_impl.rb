@@ -141,7 +141,7 @@ module Meteor
             content = @elm_.attr('content')
             content_arr = content&.split(';')
             @root.content_type = content_arr&.at(0) || ''
-            @root.charset = content_arr&.at(1)&.split('=')&.at(1) || ''
+            @root.charset = content_arr&.at(1)&.split('=')&.at(1) || '' # rubocop:disable Style/SafeNavigationChainLength
           else
             @root.content_type = ''
           end
@@ -446,7 +446,7 @@ module Meteor
                         elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
             edit_attrs_five(elm, attr_name, attr_value, RE_READONLY_M, RE_READONLY_R)
           else
-            super(elm, attr_name, attr_value)
+            super
           end
         end
 
@@ -493,7 +493,7 @@ module Meteor
                         elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
             get_attr_value_r(elm, RE_READONLY_M)
           else
-            super(elm, attr_name)
+            super
           end
         end
 
@@ -567,13 +567,13 @@ module Meteor
         private :get_attr_map
 
         def remove_attrs_(elm, attr_name)
-          @pattern = if !match?(ATTR_BOOL, attr_name)
-                       # attribute search pattern (属性検索用パターン)
-                       Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="[^"]*"\\s?')
-                     # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"[^\"]*\"\\s?")
-                     else
+          @pattern = if match?(ATTR_BOOL, attr_name)
                        # attribute search pattern (属性検索用パターン)
                        Meteor::Core::Util::PatternCache.get(attr_name)
+                     else
+                       # attribute search pattern (属性検索用パターン)
+                       Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="[^"]*"\\s?')
+                       # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"[^\"]*\"\\s?")
                      end
           elm.attributes.sub!(@pattern, '')
         end

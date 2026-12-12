@@ -134,7 +134,7 @@ module Meteor
             content = @elm_.attr('content')
             content_arr = content&.split(';')
             @root.content_type = content_arr&.at(0) || ''
-            @root.charset = content_arr&.at(1)&.split('=')&.at(1) || ''
+            @root.charset = content_arr&.at(1)&.split('=')&.at(1) || '' # rubocop:disable Style/SafeNavigationChainLength
           else
             @root.content_type = ''
           end
@@ -156,7 +156,7 @@ module Meteor
                         elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
             edit_attrs_five(elm, attr_value, RE_READONLY_M, RE_READONLY_R, READONLY_U)
           else
-            super(elm, attr_name, attr_value)
+            super
           end
         end
 
@@ -168,7 +168,10 @@ module Meteor
           if true.equal?(attr_value) || match?('true', attr_value)
             @res = match_p.match(elm.attributes)
 
-            if !@res
+            if @res
+              # replace attribute (属性の置換)
+              elm.attributes.gsub!(replace_regex, replace_update)
+            else
               # add an attribute to attributes (属性文字列の最後に新規の属性を追加する)
               if elm.attributes != ''
                 elm.attributes = String.new('') << ' ' << elm.attributes.strip
@@ -176,9 +179,6 @@ module Meteor
               end
 
               elm.attributes << ' ' << replace_update
-            else
-              # replace attribute (属性の置換)
-              elm.attributes.gsub!(replace_regex, replace_update)
             end
           elsif false.equal?(attr_value) || match?('false', attr_value)
             # delete if attribute_name attrubute exeists (attr_name属性が存在するなら削除)
@@ -203,7 +203,7 @@ module Meteor
                         elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
             get_attr_value_r(elm, attr_name, RE_READONLY_M1)
           else
-            super(elm, attr_name)
+            super
           end
         end
 

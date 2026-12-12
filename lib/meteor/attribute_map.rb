@@ -50,8 +50,16 @@ module Meteor
     # @param [String,Symbol] name attribute name (属性名)
     # @param [String] value attribute value (属性値)
     #
-    def store(name, value) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-      if !@map[name]
+    def store(name, value) # rubocop:disable Metrics/MethodLength
+      if @map[name]
+        attr = @map[name]
+        if @recordable && attr.value != value
+          attr.changed = true
+          attr.removed = false
+        end
+
+        attr.value = value
+      else
         attr = Attribute.new
         attr.name = name
         attr.value = value
@@ -61,14 +69,6 @@ module Meteor
         end
 
         @map[name] = attr
-      else
-        attr = @map[name]
-        if @recordable && attr.value != value
-          attr.changed = true
-          attr.removed = false
-        end
-
-        attr.value = value
       end
     end
 

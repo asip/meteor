@@ -503,10 +503,10 @@ module Meteor
     # @return [Meteor::Element] element (要素)
     #
     def []=(name, value)
-      if !value.nil?
-        @parser.attr(self, name, value)
-      else
+      if value.nil?
         @parser.remove_attr(self, name)
+      else
+        @parser.attr(self, name, value)
       end
     end
 

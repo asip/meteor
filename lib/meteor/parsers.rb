@@ -187,10 +187,10 @@ module Meteor
         File.basename(paths[0], '.*')
       elsif paths[0] == '.'
         paths.delete_at(0)
-        paths[paths.length - 1] = File.basename(paths[paths.length - 1], '.*')
+        paths[paths.length - 1] = File.basename(paths[-1], '.*')
         String.new('') << '/' << paths.join('/')
       else
-        paths[paths.length - 1] = File.basename(paths[paths.length - 1], '.*')
+        paths[paths.length - 1] = File.basename(paths[-1], '.*')
         String.new('') << '/' << paths.join('/')
       end
     end

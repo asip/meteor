@@ -21,15 +21,7 @@ module Meteor
                  end
 
           # open file (ファイルのオープン)
-          io = File.open(file_path, mode)
-
-          # load (読込)
-          data = io.read
-
-          # close file (ファイルのクローズ)
-          io.close
-
-          data
+          File.open(file_path, mode, &:read)
         end
       end
     end

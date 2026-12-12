@@ -408,7 +408,7 @@ module Meteor
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
         @res1 = @pattern.match(@root.document)
 
-        if @res1 && @res1[1] || !@res1
+        if (@res1 && @res1[1]) || !@res1
           @res2 = element_normal_three_two
           @pattern_cc_two = @pattern_cc
 
@@ -821,7 +821,7 @@ module Meteor
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
         @res1 = @pattern.match(@root.document)
 
-        if @res1 && @res1[1] || !@res1
+        if (@res1 && @res1[1]) || !@res1
           @res2 = element_normal_five_two
           @pattern_cc_two = @pattern_cc
 
@@ -1072,11 +1072,11 @@ module Meteor
                 else
                   @cnt -= ONE
 
-                  if @cnt != ZERO # rubocop:disable Metrics/BlockNesting
-                    @sbuf << @pattern_cc_two_one
-                  else
+                  if @cnt == ZERO
                     @sbuf << @pattern_cc_two_two
                     break
+                  else # rubocop:disable Metrics/BlockNesting
+                    @sbuf << @pattern_cc_two_one
                   end
                 end
               else
@@ -1098,11 +1098,11 @@ module Meteor
 
             @cnt -= ONE
 
-            if @cnt != ZERO
-              @sbuf << @pattern_cc_two_one
-            else
+            if @cnt == ZERO
               @sbuf << @pattern_cc_two_two
               break
+            else
+              @sbuf << @pattern_cc_two_one
             end
 
             @position = @res.end(0)
@@ -1408,19 +1408,19 @@ module Meteor
           when ZERO
             get_attr_value(elm, attr.to_s)
           when ONE
-            if !args[0].nil?
+            if args[0].nil?
+              remove_attr(elm, attr.to_s)
+            else
               elm.document_sync = true
               set_attribute_three(elm, attr.to_s, args[0])
-            else
-              remove_attr(elm, attr.to_s)
             end
           end
         elsif attr.is_a?(Hash) && attr.size == 1
-          if !attr.values[0].nil?
+          if attr.values[0].nil?
+            remove_attr(elm, attr.keys[0].to_s)
+          else
             elm.document_sync = true
             set_attribute_three(elm, attr.keys[0].to_s, attr.values[0])
-          else
-            remove_attr(elm, attr.keys[0].to_s)
           end
           # elsif attrs.is_a?(Hash) && attrs.size >= 1
           #  elm.document_sync = true
@@ -1717,11 +1717,7 @@ module Meteor
       # @return [String] content (内容)
       #
       def get_content_one(elm)
-        if !elm.cx
-          unescape_content(elm.mixed_content, elm) if elm.normal
-        else
-          unescape_content(elm.mixed_content, elm)
-        end
+        unescape_content(elm.mixed_content, elm)
       end
 
       private :get_content_one
@@ -1870,24 +1866,22 @@ module Meteor
 
       private :replace
 
-      def reflect # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+      def reflect # rubocop:disable Metrics/MethodLength
         # puts @element_cache.size.to_s
         @element_cache.each_value do |item|
           next unless item.usable
 
           # puts "#{item.name}:#{item.document}"
-          if !item.removed
-            if item.copy
-              @pattern = Meteor::Core::Util::PatternCache.get(item.pattern)
-              @root.document.sub!(@pattern, item.copy.parser.document_hook)
-              # item.copy.parser.element_cache.clear
-              item.copy = nil
-            else
-              edit_document_one(item)
-              # edit_pattern_(item)
-            end
-          else
+          if item.removed
             replace(item, '')
+          elsif item.copy
+            @pattern = Meteor::Core::Util::PatternCache.get(item.pattern)
+            @root.document.sub!(@pattern, item.copy.parser.document_hook)
+            # item.copy.parser.element_cache.clear
+            item.copy = nil
+          else
+            edit_document_one(item)
+            # edit_pattern_(item)
           end
 
           item.usable = false
@@ -1973,17 +1967,17 @@ module Meteor
       # @param [Meteor::Element] elm element (要素)
       # @return [Meteor::Element] element (要素)
       #
-      def shadow(elm) # rubocop:disable Metrics/AbcSize
+      def shadow(elm)
         return unless elm.normal
 
         pif2 = self.class.new(self)
 
         @elm_ = elm.clone(pif2)
 
-        pif2.root_element.document = if !elm.childless
-                                       String.new(elm.mixed_content)
-                                     else
+        pif2.root_element.document = if elm.childless
                                        String.new(elm.document)
+                                     else
+                                       String.new(elm.mixed_content)
                                      end
 
         pif2.root_element.newline = elm.parser.root_element.newline

@@ -127,7 +127,7 @@ module Meteor
           elsif match?('required', attr_name) && match?(REQUIRE_ELEMENT, elm.name)
             edit_attrs_five(elm, attr_name, attr_value, RE_REQUIRED_M, RE_REQUIRED_R)
           else
-            super(elm, attr_name, attr_value)
+            super
           end
         end
 
@@ -149,7 +149,7 @@ module Meteor
           elsif match?('required', attr_name) && match?(REQUIRE_ELEMENT, elm.name)
             get_attr_value_r(elm, RE_REQUIRED_M)
           else
-            super(elm, attr_name)
+            super
           end
         end
 

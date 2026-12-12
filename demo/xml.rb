@@ -8,7 +8,7 @@ require 'meteor'
 Meteor::Elements.add(Meteor::XML, 'ml/sample.xml', 'UTF-8')
 root = Meteor::Elements.get('/ml/sample')
 
-start_time = Time.new.to_f
+start_time = Time.now.to_f
 
 # elm_ =  root.element('kobe')
 # puts elm_.name
@@ -95,7 +95,7 @@ end
 
 root.flash
 
-end_time = Time.new.to_f
+end_time = Time.now.to_f
 
 puts(root.document)
 

@@ -8,7 +8,7 @@ require 'meteor'
 Meteor::Elements.add(:xhtml, 'ml/sample_xhtml.html')
 root = Meteor::Elements.get('/ml/sample_xhtml')
 
-start_time = Time.new.to_f
+start_time = Time.now.to_f
 
 elm_hello = root.element(id: 'hello')
 # elm_hello.attr(class: "red")
@@ -85,7 +85,7 @@ end
 
 root.flash
 
-end_time = Time.new.to_f
+end_time = Time.now.to_f
 
 puts(root.document)
 

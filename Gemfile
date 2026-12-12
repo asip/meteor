@@ -7,3 +7,4 @@ gemspec name: 'meteor'
 
 gem 'minitest', '~> 6.1.0'
 gem 'rubocop', '~> 1.93.0'
+gem 'rubocop-minitest', '~> 0.41.0'

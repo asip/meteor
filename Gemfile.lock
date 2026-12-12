@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    meteor (0.9.47)
+    meteor (0.9.48)
 
 GEM
   remote: https://rubygems.org/
@@ -38,6 +38,10 @@ GEM
       parser (>= 3.3.7.2)
       prism (>= 1.7)
       racc
+    rubocop-minitest (0.41.0)
+      lint_roller (~> 1.1)
+      rubocop (>= 1.89.0, < 2.0)
+      rubocop-ast (>= 1.38.0, < 2.0)
     ruby-progressbar (1.13.0)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
@@ -47,10 +51,10 @@ PLATFORMS
   ruby
 
 DEPENDENCIES
-  bundler (~> 4.1.2)
   meteor!
   minitest (~> 6.1.0)
   rubocop (~> 1.93.0)
+  rubocop-minitest (~> 0.41.0)
 
 BUNDLED WITH
   4.1.2

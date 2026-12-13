@@ -4,7 +4,7 @@ require 'minitest/autorun'
 
 require 'meteor'
 
-class Xhtml4Test < Minitest::Test
+class Xhtml4Test < Minitest::Test # rubocop:disable Metrics/ClassLength
   def setup
     Meteor::Elements.add(:xhtml4, 'ml/sample_xhtml4.html', 'UTF-8')
     @root = Meteor::Elements.get('/ml/sample_xhtml4')
@@ -107,5 +107,40 @@ class Xhtml4Test < Minitest::Test
         <td id="aa">9</td><td id="bb">9</td><td id="cc">9</td>
       </tr>'
     assert_includes(@root.document, result)
+  end
+
+  def test_search # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+    elm_tr1 = @root.element('tr', id: 'loop')
+    elm_ = @root.element(elm_tr1)
+    elm_dt1_ = elm_.element(id: 'aa')
+    elm_dt2_ = elm_.element(id: 'bb')
+    elm_dt3_ = elm_.element(id: 'cc')
+    10.times do |i|
+      elm_['loop'] = i
+      elm_dt1 = elm_dt1_.clone
+      elm_dt2 = elm_dt2_.clone
+      elm_dt3 = elm_dt3_.clone
+      elm_dt1.content = i
+      elm_dt2.content = i
+      elm_dt3.content = i
+      # "< \n" +
+      elm_.flash
+    end
+    @root.flash
+    elms = @root.elements('tr', id: 'loop')
+    # elms = @root.elements("tr")
+    # elms = @root.elements('input', id: 'radio1', type: 'radio')
+    # elms = @root.css('input[id=radio1][type=radio]')
+    elms.each_with_index do |elm, i|
+      next unless i.zero?
+
+      assert_equal('<tr id="loop" loop="0">
+        <td id="aa">0</td><td id="bb">0</td><td id="cc">0</td>
+      </tr>', elm.document)
+      assert_equal(' id="loop" loop="0"', elm.attributes)
+      assert_equal('
+        <td id="aa">0</td><td id="bb">0</td><td id="cc">0</td>
+      ', elm.mixed_content)
+    end
   end
 end

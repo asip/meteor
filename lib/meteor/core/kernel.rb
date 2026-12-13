@@ -489,7 +489,7 @@ module Meteor
           # document (全体)
           @elm_.document = @res[0]
           # normal element search pattern (内容あり要素検索用パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>((?!(#{@_name}[^<>]*>)).)*<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
 
           @elm_.pattern = @pattern_cc
 
@@ -500,7 +500,7 @@ module Meteor
         when THREE, SIX
           # element (要素)
           @elm_ = Meteor::Element.new(name)
-          @elm_.attributes = @res[1].chop
+          @elm_.attributes = @res[1].rstrip
           # if @on_search
           # # attribute (属性)
           # # content (内容)
@@ -700,7 +700,7 @@ module Meteor
       #             # document (全体)
       #             @elm_.document = @res[0]
       #             # pattern (内容あり要素検索用パターン)
-      #             @ pattern_cc = "<#{@_name}\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*>((?!(#{@_name}[^<>]*>)).)*<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+      #             @ pattern_cc = "<#{@_name}\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
       #
       #             @elm_.pattern = @pattern_cc
       #             @elm_.normal = true
@@ -716,7 +716,7 @@ module Meteor
       #             # document (全体)
       #             @elm_.document = @res[0]
       #             # pattern (内容あり要素検索用パターン)
-      #             @pattern_cc = "<#{@_name}\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*>((?!(#{@_name}[^<>]*>)).)*<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+      #             @pattern_cc = "<#{@_name}\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
       #
       #             @elm_.pattern = @pattern_cc
       #             @elm_.normal = true
@@ -728,7 +728,7 @@ module Meteor
       #             # element (要素)
       #             @elm_ = Element.new(@_name)
       #             # attribute (属性)
-      #             @elm_.attributes = @res[1].chop
+      #             @elm_.attributes = @res[1].rstrip
       #             # content (内容)
       #             @elm_.mixed_content = @res[3]
       #             # document (全体)
@@ -929,7 +929,7 @@ module Meteor
           # element (要素)
           @elm_ = Meteor::Element.new(name)
           # attribute (属性)
-          @elm_.attributes = @res[1].chop
+          @elm_.attributes = @res[1].rstrip
           # content (内容)
           @elm_.mixed_content = @res[3]
           # document (全体)

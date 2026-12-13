@@ -86,4 +86,31 @@ class XmlTest < Minitest::Test
   </test>'
     assert_includes(@root.document, result)
   end
+
+  def test_search # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
+    elm1 = @root.element('test', manbo: 'manbo')
+
+    elm_ = @root.element(elm1)
+    elm5_ = elm_.element('tech')
+    10.times do |i|
+      elm_['manbo'] = i.to_s
+      elm5 = elm5_.clone
+      elm5['mono'] = i.to_s
+      elm5.content = i.to_s
+      elm_.flash
+    end
+    @root.flash
+    elms = @root.elements('test')
+    elms.each_with_index do |elm, i|
+      next unless i.zero?
+
+      assert_equal('<test manbo="0">
+    <tech mono="0">0</tech>
+  </test>', elm.document)
+      assert_equal(' manbo="0"', elm.attributes)
+      assert_equal('
+    <tech mono="0">0</tech>
+  ', elm.mixed_content)
+    end
+  end
 end

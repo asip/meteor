@@ -500,7 +500,7 @@ module Meteor
         when THREE, SIX
           # element (要素)
           @elm_ = Meteor::Element.new(name)
-          @elm_.attributes = @res[1].rstrip
+          @elm_.attributes = @res[1].delete_suffix('>').rstrip
           # if @on_search
           # # attribute (属性)
           # # content (内容)
@@ -728,7 +728,7 @@ module Meteor
       #             # element (要素)
       #             @elm_ = Element.new(@_name)
       #             # attribute (属性)
-      #             @elm_.attributes = @res[1].rstrip
+      #             @elm_.attributes = @res[1].delete_suffix('>').rstrip
       #             # content (内容)
       #             @elm_.mixed_content = @res[3]
       #             # document (全体)
@@ -929,7 +929,7 @@ module Meteor
           # element (要素)
           @elm_ = Meteor::Element.new(name)
           # attribute (属性)
-          @elm_.attributes = @res[1].rstrip
+          @elm_.attributes = @res[1].delete_suffix('>').rstrip
           # content (内容)
           @elm_.mixed_content = @res[3]
           # document (全体)

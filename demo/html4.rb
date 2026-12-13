@@ -96,12 +96,13 @@ elm_dt3_ = elm_.element(id: 'cc')
   elm_.flash
 end
 
-elms = root.elements(id: 'sample')
-# elms = root.css('div')  # elms = root.css('div[class=test]')
-
-elms.each_with_index do |elm_, i|
-  elm_['style'] = i.to_s
-end
+# elms = root.elements(id: 'sample')
+# # elms = root.css('div')
+# elms = root.css('div[class=test]')
+#
+# elms.each_with_index do |elm_, i|
+#   elm_['style'] = i.to_s
+# end
 
 root.flash
 

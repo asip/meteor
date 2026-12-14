@@ -151,8 +151,8 @@ class HtmlTest < Minitest::Test # rubocop:disable Metrics/ClassLength
     end
     @root.flash
     result = '<div id="sample" style="0" class="test">
-    <div>test</div>
-  </div>'
+      <div>test</div>
+    </div>'
     assert_includes(@root.document, result)
   end
 
@@ -163,12 +163,12 @@ class HtmlTest < Minitest::Test # rubocop:disable Metrics/ClassLength
     end
     @root.flash
     result = '<div id="sample" style="0" class="test">
-    <div>test</div>
-  </div>
+      <div>test</div>
+    </div>
 
-  <div id="sample2" style="1" class="test">
-    <div>test</div>
-  </div>'
+    <div id="sample2" style="1" class="test">
+      <div>test</div>
+    </div>'
     assert_includes(@root.document, result)
   end
 end

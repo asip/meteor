@@ -143,4 +143,33 @@ class Xhtml4Test < Minitest::Test # rubocop:disable Metrics/ClassLength
       ', elm.mixed_content)
     end
   end
+
+  def test_search_and_update
+    elms = @root.elements(id: 'sample')
+    # elms = root.css('div')  # elms = root.css('div[class=test]')
+    elms.each_with_index do |elm_, i|
+      elm_['style'] = i.to_s
+    end
+    @root.flash
+    result = '<div id="sample" style="0" class="test">
+      <div>test</div>
+    </div>'
+    assert_includes(@root.document, result)
+  end
+
+  def test_search_and_update_multiple # rubocop:disable Metrics/MethodLength
+    elms = @root.css('div[class=test]')
+    elms.each_with_index do |elm_, i|
+      elm_['style'] = i.to_s
+    end
+    @root.flash
+    result = '<div id="sample" style="0" class="test">
+      <div>test</div>
+    </div>
+
+    <div id="sample2" style="1" class="test">
+      <div>test</div>
+    </div>'
+    assert_includes(@root.document, result)
+  end
 end

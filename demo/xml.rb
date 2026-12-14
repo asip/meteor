@@ -93,6 +93,14 @@ end
 #
 # elm3['id3'] = 'dd'    # elm3.attr(id3: 'dd')
 
+# elms = root.elements(id: 'sample')
+# elms = root.css('div')
+elms = root.css('div[class=test]')
+
+elms.each_with_index do |elm_, i|
+  elm_['style'] = i.to_s
+end
+
 root.flash
 
 end_time = Time.now.to_f

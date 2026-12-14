@@ -3,18 +3,6 @@
 
 A lightweight (X)HTML & XML Parser
 
-```shell
-  gem install meteor #gem installation
-```
-
-```shell
-  # archive installation
-  gem build meteor.gemspec
-  gem install meteor-*.gem
-```
-
-## Explanation
-
 This libarary is lightweight HTML parser.
 This can use as XML parser.
 This may be false parser.
@@ -39,6 +27,19 @@ DOMのように全体をオブジェクトのツリー構造に変換するの�
 操作対象の要素のみをオブジェクトに変換します。
 (内部では正規表現を使っていますが、ユーザがそれを意識する
 必要は全くありません。)
+
+## Install
+
+```shell
+  gem install meteor #gem installation
+```
+
+
+```shell
+  # archive installation
+  gem build meteor.gemspec
+  gem install meteor-*.gem
+```
 
 ## API
 

@@ -1,8 +1,7 @@
 
 # Meteor
 
-==================
- A lightweight (X)HTML & XML Parser
+A lightweight (X)HTML & XML Parser
 
 ```shell
   gem install meteor #gem installation
@@ -43,7 +42,7 @@ DOMのように全体をオブジェクトのツリー構造に変換するの�
 
 ## API
 
-http://rubydoc.info/github/asip/meteor/frames
+http://rubydoc.info/github/asip/meteor/
 
 ## Gem
 
@@ -52,6 +51,14 @@ https://rubygems.org/gems/meteor
 ## Examples
 
 https://github.com/asip/meteor/tree/master/demo
+
+```shell
+bundle exec ruby demo/html.rb   # html
+bundle exec ruby demo/xhtml.rb  # xhtml
+bundle exec ruby demo/html4.rb  # html4
+bundle exec ruby demo/xhtml4.rb # xhtml4
+bundle exec ruby demo/xml.rb    # xml
+```
 
 ## Author
 

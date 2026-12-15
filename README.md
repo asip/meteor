@@ -1,7 +1,7 @@
 
 # Meteor
 
-A lightweight (X)HTML & XML Parser
+A lightweight (X)HTML & XML Parser for Ruby
 
 This libarary is lightweight HTML parser.
 This can use as XML parser.

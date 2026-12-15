@@ -5,7 +5,7 @@ module Meteor
   module Ml
     module Html4
       #
-      # HTML4 parser (HTMLパーサ)
+      # HTML4 parser (HTML4パーサ)
       #
       class ParserImpl < Meteor::Core::Kernel # rubocop:disable Metrics/ClassLength
         BR = '<br>'

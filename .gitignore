@@ -1,7 +1,6 @@
 .DS_Store
 # .gitignore
 .idea
-.ruby-version
 .bundle
 .yardoc
 doc

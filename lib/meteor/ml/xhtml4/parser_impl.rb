@@ -7,7 +7,7 @@ module Meteor
       #
       # XHTML4 parser (XHTML4パーサ)
       #
-      class ParserImpl < Meteor::Core::Kernel # rubocop:disable Metrics/ClassLength
+      class ParserImpl < Meteor::Core::Kernel
         BR = '<br/>'
         BR_RE = '<br\\/>'
 
@@ -20,43 +20,6 @@ module Meteor
         # READONLY_TYPE = "text|password"
         # [Array] the type of an input element with a readonly attribute (readonly属性のあるinput要素のタイプ)
         READONLY_TYPE = %w[text password].freeze
-
-        SELECTED_M = '\\sselected="[^"]*"\\s|\\sselected="[^"]*"$'
-        SELECTED_M1 = '\\sselected="([^"]*)"\\s|\\sselected="([^"]*)"$'
-        SELECTED_R = 'selected="[^"]*"'
-        SELECTED_U = 'selected="selected"'
-        CHECKED_M = '\\schecked="[^"]*"\\s|\\schecked="[^"]*"$'
-        CHECKED_M1 = '\\schecked="([^"]*)"\\s|\\schecked="([^"]*)"$'
-        CHECKED_R = 'checked="[^"]*"'
-        CHECKED_U = 'checked="checked"'
-        DISABLED_M = '\\sdisabled="[^"]*"\\s|\\sdisabled="[^"]*"$'
-        DISABLED_M1 = '\\sdisabled="([^"]*)"\\s|\\sdisabled="([^"]*)"$'
-        DISABLED_R = 'disabled="[^"]*"'
-        DISABLED_U = 'disabled="disabled"'
-        READONLY_M = '\\sreadonly="[^"]*"\\s|\\sreadonly="[^"]*"$'
-        READONLY_M1 = '\\sreadonly="([^"]*)"\\s|\\sreadonly="([^"]*)"$'
-        READONLY_R = 'readonly="[^"]*"'
-        READONLY_U = 'readonly="readonly"'
-        MULTIPLE_M = '\\smultiple="[^"]*"\\s|\\smultiple="[^"]*"$'
-        MULTIPLE_M1 = '\\smultiple="([^"]*)"\\s|\\smultiple="([^"]*)"$'
-        MULTIPLE_R = 'multiple="[^"]*"'
-        MULTIPLE_U = 'multiple="multiple"'
-
-        RE_SELECTED_M = Regexp.new(SELECTED_M)
-        RE_SELECTED_M1 = Regexp.new(SELECTED_M1)
-        RE_SELECTED_R = Regexp.new(SELECTED_R)
-        RE_CHECKED_M = Regexp.new(CHECKED_M)
-        RE_CHECKED_M1 = Regexp.new(CHECKED_M1)
-        RE_CHECKED_R = Regexp.new(CHECKED_R)
-        RE_DISABLED_M = Regexp.new(DISABLED_M)
-        RE_DISABLED_M1 = Regexp.new(DISABLED_M1)
-        RE_DISABLED_R = Regexp.new(DISABLED_R)
-        RE_READONLY_M = Regexp.new(READONLY_M)
-        RE_READONLY_M1 = Regexp.new(READONLY_M1)
-        RE_READONLY_R = Regexp.new(READONLY_R)
-        RE_MULTIPLE_M = Regexp.new(MULTIPLE_M)
-        RE_MULTIPLE_M1 = Regexp.new(MULTIPLE_M1)
-        RE_MULTIPLE_R = Regexp.new(MULTIPLE_R)
 
         # RE_MATCH_TAG = Regexp.new(MATCH_TAG)
 
@@ -142,69 +105,39 @@ module Meteor
 
         private :analyze_content_type
 
-        def edit_attrs_(elm, attr_name, attr_value) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            edit_attrs_five(elm, attr_value, RE_SELECTED_M, RE_SELECTED_R, SELECTED_U)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            edit_attrs_five(elm, attr_value, RE_MULTIPLE_M, RE_MULTIPLE_R, MULTIPLE_U)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            edit_attrs_five(elm, attr_value, RE_DISABLED_M, RE_DISABLED_R, DISABLED_U)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            edit_attrs_five(elm, attr_value, RE_CHECKED_M, RE_CHECKED_R, CHECKED_U)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            edit_attrs_five(elm, attr_value, RE_READONLY_M, RE_READONLY_R, READONLY_U)
-          else
-            super
+        def boolean_attribute?(elm, attr_name) # rubocop:disable Metrics/CyclomaticComplexity
+          tag = elm.name.downcase
+          case attr_name.downcase
+          when 'selected' then tag == 'option'
+          when 'multiple' then tag == 'select'
+          when 'disabled' then self.class::DISABLE_ELEMENT.include?(tag)
+          when 'checked' then tag == 'input' && match?('radio', get_type(elm))
+          when 'readonly'
+            tag == 'textarea' || (tag == 'input' && match?(READONLY_TYPE, get_type(elm)))
+          end
+        end
+
+        private :boolean_attribute?
+
+        def edit_attrs_(elm, attr_name, attr_value)
+          return super unless boolean_attribute?(elm, attr_name)
+
+          if match?('true', attr_value)
+            super(elm, attr_name, attr_name)
+          elsif match?('false', attr_value)
+            remove_attrs_(elm, attr_name)
           end
         end
 
         private :edit_attrs_
 
-        def edit_attrs_five(elm, attr_value, match_p, replace_regex, replace_update) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength,Metrics/PerceivedComplexity
-          # attr_value = escape(attr_value)
+        def get_attr_value_(elm, attr_name)
+          return super unless boolean_attribute?(elm, attr_name)
 
-          if true.equal?(attr_value) || match?('true', attr_value)
-            @res = match_p.match(elm.attributes)
+          value = super
+          return 'false' unless value
 
-            if @res
-              # replace attribute (属性の置換)
-              elm.attributes.gsub!(replace_regex, replace_update)
-            else
-              # add an attribute to attributes (属性文字列の最後に新規の属性を追加する)
-              if elm.attributes != ''
-                elm.attributes = String.new('') << ' ' << elm.attributes.strip
-                # else
-              end
-
-              elm.attributes << ' ' << replace_update
-            end
-          elsif false.equal?(attr_value) || match?('false', attr_value)
-            # delete if attribute_name attrubute exeists (attr_name属性が存在するなら削除)
-            # replace attribute (属性の置換)
-            elm.attributes.gsub!(replace_regex, '')
-          end
-        end
-
-        private :edit_attrs_five
-
-        def get_attr_value_(elm, attr_name) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            get_attr_value_r(elm, attr_name, RE_SELECTED_M1)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            get_attr_value_r(elm, attr_name, RE_MULTIPLE_M1)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            get_attr_value_r(elm, attr_name, RE_DISABLED_M1)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            get_attr_value_r(elm, attr_name, RE_CHECKED_M1)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            get_attr_value_r(elm, attr_name, RE_READONLY_M1)
-          else
-            super
-          end
+          value == attr_name ? 'true' : value
         end
 
         private :get_attr_value_
@@ -215,46 +148,10 @@ module Meteor
             elm.type_value = get_attr_value(elm, 'TYPE') unless elm.type_value
           end
 
-          elm.type_value
+          elm.type_value.to_s
         end
 
         private :get_type
-
-        def get_attr_value_r(elm, attr_name, match_p) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          @res = match_p.match(elm.attributes)
-
-          if @res
-            if @res[1]
-              if attr_name == @res[1]
-                'true'
-              else
-                @res[1]
-              end
-            elsif @res[2]
-              if attr_name == @res[2]
-                'true'
-              else
-                @res[2]
-              end
-            elsif @res[3]
-              if attr_name == @res[3]
-                'true'
-              else
-                @res[3]
-              end
-            elsif @res[4]
-              if attr_name == @res[4]
-                'true'
-              else
-                @res[4]
-              end
-            end
-          else
-            'false'
-          end
-        end
-
-        private :get_attr_value_r
 
         #
         # get attribute map (属性マップを取得する)
@@ -264,8 +161,8 @@ module Meteor
         def get_attr_map(elm)
           attrs = Meteor::AttributeMap.new
 
-          elm.attributes.scan(RE_GET_ATTRS_MAP) do |a, b|
-            if match?(ATTR_BOOL, a) && a == b
+          each_attribute(elm) do |a, b|
+            if match?(self.class::ATTR_BOOL, a) && a == b
               attrs.store(a, 'true')
             else
               attrs.store(a, unescape(b))

@@ -41,13 +41,6 @@ module Meteor
         # [Array] elements with the required attribute (required属性のある要素)
         REQUIRE_ELEMENT = %w[input textarea].freeze
 
-        REQUIRED_M = '\\srequired\\s|\\srequired$|\\sREQUIRED\\s|\\sREQUIRED$'
-        # REQUIRED_M = [' required ',' required',' REQUIRED ',' REQUIRED']
-        REQUIRED_R = 'required\\s|required$|REQUIRED\\s|REQUIRED$'
-
-        RE_REQUIRED_M = Regexp.new(REQUIRED_M)
-        RE_REQUIRED_R = Regexp.new(REQUIRED_R)
-
         #
         # initializer (イニシャライザ)
         # @overload initialize
@@ -95,7 +88,7 @@ module Meteor
         def analyze_content_type
           @error_check = false
 
-          element_three('meta', 'charset', '[a-zA-Z-]+', false)
+          element_three('meta', 'charset', '[a-zA-Z0-9-]+', false)
 
           @error_check = true
 
@@ -111,49 +104,11 @@ module Meteor
 
         private :analyze_content_type
 
-        def edit_attrs_(elm, attr_name, attr_value) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_SELECTED_M, RE_SELECTED_R)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_MULTIPLE_M, RE_MULTIPLE_R)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_DISABLED_M, RE_DISABLED_R)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            edit_attrs_five(elm, attr_name, attr_value, RE_CHECKED_M, RE_CHECKED_R)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            edit_attrs_five(elm, attr_name, attr_value, RE_READONLY_M, RE_READONLY_R)
-          elsif match?('required', attr_name) && match?(REQUIRE_ELEMENT, elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_REQUIRED_M, RE_REQUIRED_R)
-          else
-            super
-          end
+        def boolean_attribute?(elm, attr_name)
+          (match?('required', attr_name) && match?(REQUIRE_ELEMENT, elm.name)) || super
         end
 
-        private :edit_attrs_
-
-        def get_attr_value_(elm, attr_name) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            get_attr_value_r(elm, RE_SELECTED_M)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            get_attr_value_r(elm, RE_MULTIPLE_M)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            get_attr_value_r(elm, RE_DISABLED_M)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            get_attr_value_r(elm, RE_CHECKED_M)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            get_attr_value_r(elm, RE_READONLY_M)
-          elsif match?('required', attr_name) && match?(REQUIRE_ELEMENT, elm.name)
-            get_attr_value_r(elm, RE_REQUIRED_M)
-          else
-            super
-          end
-        end
-
-        private :get_attr_value_
+        private :boolean_attribute?
       end
     end
   end

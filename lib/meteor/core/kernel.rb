@@ -45,7 +45,10 @@ module Meteor
       RE_FIND_FOUR = Regexp.new(PATTERN_FIND_FOUR)
       RE_FIND_FIVE = Regexp.new(PATTERN_FIND_FIVE)
 
-      RE_GET_ATTRS_MAP = Regexp.new('([^\\s]*)="([^\"]*)"')
+      # Skip whole quoted values when looking for an attribute in an opening tag.
+      PATTERN_QUOTED_VALUE = /"[^"]*"|'[^']*'/.source
+      PATTERN_ATTRIBUTES = /(?:[^<>"']|#{PATTERN_QUOTED_VALUE})*/.source
+      RE_GET_ATTRS_MAP = %r{(?:\A|\s+)([^\s="'<>/]+)(?:\s*=\s*(#{PATTERN_QUOTED_VALUE}))?(?=[\s/]|\z)}
 
       RE_CLEAN_ONE = Regexp.new('<!--\\s@[^<>]*\\s[^<>]*(\\s)*-->')
       RE_CLEAN_TWO = Regexp.new('<!--\\s\\/@[^<>]*(\\s)*-->')
@@ -88,6 +91,8 @@ module Meteor
       PATTERN_ESCAPE_CONTENT = "[&\"'<> \\n]"
       RE_ESCAPE = Regexp.new(PATTERN_ESCAPE)
       RE_ESCAPE_CONTENT = Regexp.new(PATTERN_ESCAPE_CONTENT)
+      # Attribute maps can contain references read from the document.
+      RE_ESCAPE_ATTR_MAP = /["'<>]|&(?!(?:#\d+|#x[\da-f]+|[a-z][\w.-]*);)/i
 
       PATTERN_UNESCAPE = '&(amp|quot|apos|gt|lt|nbsp);'
       RE_UNESCAPE = Regexp.new(PATTERN_UNESCAPE)
@@ -318,7 +323,7 @@ module Meteor
         quote_name(name)
 
         # element search pattern (要素検索用パターン)
-        @pattern_cc = "<#{@_name}(|\\s[^<>]*)\\/>|<#{@_name}((?:|\\s[^<>]*))>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>"
+        @pattern_cc = element_pattern_three
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
         # search of normal element (内容あり要素検索)
@@ -360,7 +365,7 @@ module Meteor
         end
         @elm_.document = @res[0]
         # normal element search pattern (内容あり要素検索用パターン)
-        @pattern_cc = "<#{@_name}(|\\s[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>"
+        @pattern_cc = normal_element_pattern
 
         @elm_.pattern = @pattern_cc
         @elm_.normal = true
@@ -379,8 +384,8 @@ module Meteor
         # document (全体)
         @elm_.document = @res[0]
         # void element search pattern (空要素検索用パターン)
-        @pattern_cc = String.new('') << '<' << @_name << '(|\\s[^<>]*)\\/>'
-        # @pattern_cc = "<#{@_name}(|\\s[^<>]*)\\/>"
+        @pattern_cc = "<#{@_name}(#{@_attr_pattern})/>"
+
         @elm_.pattern = @pattern_cc
 
         @elm_.normal = false
@@ -401,12 +406,13 @@ module Meteor
       # @return [Meteor::Element] element (要素)
       def element_three(name, attr_name, attr_value, quote = true) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity,Style/OptionalBooleanParameter
         quote_name(name)
-        quote_attribute(attr_name, attr_value) if quote
+        quote_attribute(attr_name, attr_value, quote)
 
         @pattern_cc_one = element_pattern_three
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
         @res1 = @pattern.match(@root.document)
+        @res2 = nil
 
         if (@res1 && @res1[1]) || !@res1
           @res2 = element_normal_three_two
@@ -454,10 +460,16 @@ module Meteor
       private :element_three
 
       def element_pattern_three
-        "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)\\/>|<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+        "<#{@_name}(#{@_attr_pattern})/>|#{normal_element_pattern}"
       end
 
       private :element_pattern_three
+
+      def normal_element_pattern
+        "<#{@_name}(#{@_attr_pattern})>(((?!(#{@_name}[^<>]*>)).)*)</#{@_name}>"
+      end
+
+      private :normal_element_pattern
 
       def element_normal_three_one(name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
         # puts @res.captures.length
@@ -472,7 +484,7 @@ module Meteor
           # document (全体)
           @elm_.document = @res[0]
           # normal element search pattern (内容あり要素検索用パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @elm_.pattern = @pattern_cc
 
@@ -489,7 +501,7 @@ module Meteor
           # document (全体)
           @elm_.document = @res[0]
           # normal element search pattern (内容あり要素検索用パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @elm_.pattern = @pattern_cc
 
@@ -497,10 +509,10 @@ module Meteor
 
           @elm_.parser = self
 
-        when THREE, SIX
+        when THREE
           # element (要素)
           @elm_ = Meteor::Element.new(name)
-          @elm_.attributes = @res[1].delete_suffix('>').rstrip
+          @elm_.attributes = @res[2]
           # if @on_search
           # # attribute (属性)
           # # content (内容)
@@ -538,12 +550,11 @@ module Meteor
       private :element_normal_three_two
 
       def element_pattern_normal_three_two # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-        @pattern_cc_one = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}(?:[^<>\\/]*>|(?:(?!([^<>]*\\/>))[^<>]*>)))" # rubocop:disable Layout/LineLength
-        @pattern_cc_oneb = String.new('') << '<' << @_name << '(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))'
-        # @pattern_cc_oneb = "<#{@_name}(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))"
-        @pattern_cc_one_one = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"(?:[^<>\\/]*>|(?!([^<>]*\\/>))[^<>]*>))(" # rubocop:disable Layout/LineLength
-        @pattern_cc_one_two = String.new('') << '.*?<' << @_name << '(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))'
-        # @pattern_cc_one_two = ".*?<#{@_name}(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))"
+        # Nested element patterns capture the content in group 3.
+        @pattern_cc_one = "<#{@_name}((#{@_attr_pattern})(?<!/)>)"
+        @pattern_cc_oneb = "<#{@_name}(?:\\s#{PATTERN_ATTRIBUTES})?(?<!/)>"
+        @pattern_cc_one_one = "#{@pattern_cc_one}("
+        @pattern_cc_one_two = ".*?#{@pattern_cc_oneb}"
 
         @pattern_cc_two = String.new('') << '<\\/' << @_name << '>'
         # @pattern_cc_two = String.new('') << "<\\/#{@_name}>"
@@ -570,7 +581,7 @@ module Meteor
       private :element_pattern_normal_three_two
 
       def element_void_three(name)
-        element_void_three_one(name, '"[^<>]*)\\/>')
+        element_void_three_one(name, '/>')
       end
 
       private :element_void_three
@@ -583,7 +594,7 @@ module Meteor
         # document (全体)
         @elm_.document = @res[0]
         # pattern (空要素検索用パターン)
-        @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}#{closer}"
+        @pattern_cc = "<#{@_name}(#{@_attr_pattern})#{closer}"
         @elm_.pattern = @pattern_cc
         @elm_.parser = self
 
@@ -667,21 +678,32 @@ module Meteor
 
       def quote_name(name)
         @_name = Regexp.quote(name)
+        @_attr_pattern = "(?:\\s#{PATTERN_ATTRIBUTES})?"
       end
 
       private :quote_name
 
-      def quote_attribute(attr_name, attr_value)
-        @_attr_name = Regexp.quote(attr_name)
-        @_attr_value = Regexp.quote(attr_value)
+      def quote_attribute(attr_name, attr_value, quote = true) # rubocop:disable Style/OptionalBooleanParameter
+        value = quote ? Regexp.quote(attr_value) : attr_value
+        @_attr_pattern = "#{attribute_pattern(attr_name, value)}\\s#{PATTERN_ATTRIBUTES}"
       end
 
       private :quote_attribute
 
+      # Use non-capturing groups to keep the element and content capture numbers unchanged.
+      def attribute_pattern(name, value)
+        values = []
+        values << %("#{value}") unless value.include?('"')
+        values << "'#{value}'" unless value.include?("'")
+        return '(?!)' if values.empty?
+
+        "(?=#{PATTERN_ATTRIBUTES}\\s#{Regexp.quote(name)}\\s*=\\s*(?:#{values.join('|')}))"
+      end
+
+      private :attribute_pattern
+
       def element_pattern_two
-        ## @pattern_cc = String.new('') << '<([^<>"]*)\\s[^<>]*'
-        ##  << @_attr_name << '="' << @_attr_value << '(?:[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))'
-        @pattern_cc = "<([^<>\"]*)\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\""
+        @pattern_cc = "<([^\\s<>]+)#{@_attr_pattern}>"
       end
 
       private :element_pattern_two
@@ -816,10 +838,11 @@ module Meteor
         quote_name(name)
         quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
 
-        @pattern_cc_one = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)\\/>|<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+        @pattern_cc_one = element_pattern_three
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
         @res1 = @pattern.match(@root.document)
+        @res2 = nil
 
         if (@res1 && @res1[1]) || !@res1
           @res2 = element_normal_five_two
@@ -856,7 +879,10 @@ module Meteor
           # @pattern_cc = @pattern_cc_two
           element_normal_five_one(name)
         else
-          puts(Meteor::Exception::NoSuchElementException.new(name, attr_name, attr_value).message) if @error_check
+          if @error_check
+            puts(Meteor::Exception::NoSuchElementException.new(name, attr_name1, attr_value1, attr_name2, attr_value2)
+                                                          .message)
+          end
 
           @elm_ = nil
         end
@@ -867,25 +893,12 @@ module Meteor
       private :element_five
 
       def quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
-        quote_attribute_one(attr_name1, attr_value1)
-        quote_attribute_two(attr_name2, attr_value2)
+        first = attribute_pattern(attr_name1, Regexp.quote(attr_value1))
+        second = attribute_pattern(attr_name2, Regexp.quote(attr_value2))
+        @_attr_pattern = "#{first}#{second}\\s#{PATTERN_ATTRIBUTES}"
       end
 
       private :quote_attribute_one_two
-
-      def quote_attribute_one(attr_name1, attr_value1)
-        @_attr_name1 = Regexp.quote(attr_name1)
-        @_attr_value1 = Regexp.quote(attr_value1)
-      end
-
-      private :quote_attribute_one
-
-      def quote_attribute_two(attr_name2, attr_value2)
-        @_attr_value2 = Regexp.quote(attr_value2)
-        @_attr_name2 = Regexp.quote(attr_name2)
-      end
-
-      private :quote_attribute_two
 
       def element_normal_five_one(name) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
         # @res.to_a.each_with_index do |capture, i|
@@ -904,7 +917,7 @@ module Meteor
           # document (全体)
           @elm_.document = @res[0]
           # pattern (内容あり要素検索用パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @elm_.pattern = @pattern_cc
           @elm_.normal = true
@@ -919,17 +932,17 @@ module Meteor
           # documement (全体)
           @elm_.document = @res[0]
           # pattern (内容あり要素検索用パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @elm_.pattern = @pattern_cc
           @elm_.normal = true
           @elm_.parser = self
 
-        when THREE, SIX
+        when THREE
           # element (要素)
           @elm_ = Meteor::Element.new(name)
           # attribute (属性)
-          @elm_.attributes = @res[1].delete_suffix('>').rstrip
+          @elm_.attributes = @res[2]
           # content (内容)
           @elm_.mixed_content = @res[3]
           # document (全体)
@@ -947,7 +960,7 @@ module Meteor
       private :element_normal_five_one
 
       def element_normal_five_two
-        element_pattern_normal_five_two
+        element_pattern_normal_three_two
 
         return nil if @sbuf.length == ZERO || @cnt != ZERO
 
@@ -959,59 +972,11 @@ module Meteor
 
       private :element_normal_five_two
 
-      def element_pattern_normal_five_two # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-        @pattern_cc_one = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")([^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>)))" # rubocop:disable Layout/LineLength
-        @pattern_cc_oneb = String.new('') << '<' << @_name << '(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))'
-        # @pattern_cc_oneb = "<#{@_name}(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))"
-
-        @pattern_cc_one_one = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")(?:[^<>\\/]*>|(?!([^<>]*\\/>))[^<>]*>))(" # rubocop:disable Layout/LineLength
-        @pattern_cc_one_two = String.new('') << '.*?<' << @_name << '(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))'
-        @pattern_cc_two = String.new('') << '<\\/' << @_name << '>'
-        @pattern_cc_two_one = String.new('') << '.*?<\\/' << @_name << '>'
-        @pattern_cc_two_two = String.new('') << '.*?)<\\/' << @_name << '>'
-
-        # @pattern_cc_one_two = ".*?<#{@_name}(\\s[^<>\\/]*>|((?!([^<>]*\\/>))[^<>]*>))"
-        # @pattern_cc_two = String.new('') << "<\\/#{@_name}>"
-        # @pattern_cc_two_one = ".*?<\\/#{@_name}>"
-        # @pattern_cc_two_two = ".*?)<\\/#{@_name}>"
-
-        # search of normal element (内容あり要素検索)
-        @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
-
-        @sbuf = String.new('')
-
-        @pattern_two = Meteor::Core::Util::PatternCache.get(@pattern_cc_two)
-        @pattern_oneb = Meteor::Core::Util::PatternCache.get(@pattern_cc_oneb)
-        @cnt = 0
-
-        create_element_pattern
-        @pattern_cc = @sbuf
-      end
-
-      private :element_pattern_normal_five_two
-
       def element_void_five(name)
-        element_void_five_one(name, '")[^<>]*)\\/>')
+        element_void_three(name)
       end
 
       private :element_void_five
-
-      def element_void_five_one(name, closer)
-        # element (要素)
-        @elm_ = Meteor::Element.new(name)
-        # attribute (属性)
-        @elm_.attributes = @res[1]
-        # document (全体)
-        @elm_.document = @res[0]
-        # pattern (空要素検索用パターン)
-        @pattern_cc = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}#{closer}" # rubocop:disable Layout/LineLength
-        @elm_.pattern = @pattern_cc
-        @elm_.parser = self
-
-        @elm_
-      end
-
-      private :element_void_five_one
 
       #
       # get element using attribute1,2(name="value") (属性1・属性2(属性名="属性値")で検索し、要素を取得する)
@@ -1024,7 +989,7 @@ module Meteor
       def element_four(attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
         quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
 
-        element_pattern_four
+        element_pattern_two
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
         @res = @pattern.match(@root.document)
@@ -1046,12 +1011,6 @@ module Meteor
       end
 
       private :element_four
-
-      def element_pattern_four
-        @pattern_cc = "<([^<>\"]*)\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")" # rubocop:disable Layout/LineLength
-      end
-
-      private :element_pattern_four
 
       def create_element_pattern # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
         @position = 0
@@ -1451,35 +1410,32 @@ module Meteor
 
       private :set_attribute_three
 
-      def edit_attrs_(elm, attr_name, attr_value) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
-        # attribute search (属性検索)
-        # @res = @pattern.match(elm.attributes)
+      def attribute_match(elm, attr_name)
+        elm.attributes.scan(RE_GET_ATTRS_MAP) do |name, value|
+          return Regexp.last_match if value && name == attr_name
+        end
+        nil
+      end
 
-        # Attribute existence check (属性の存在判定)
-        @_attr_value = attr_value
-        if elm.attributes.include?(String.new(' ') << attr_name << '="')
+      private :attribute_match
 
-          # replace attribute (属性の置換)
-          @pattern = Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="[^"]*"')
-          # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"[^\"]*\"")
-
-          # elm.attributes.sub!(@pattern, "#{attr_name}=\"#{@_attr_value}\"")
-          elm.attributes.sub!(@pattern, String.new('') << attr_name << '="' << @_attr_value << '"')
+      def edit_attrs_(elm, attr_name, attr_value)
+        attr = attribute_match(elm, attr_name)
+        if attr && attr[2]
+          # Keep the original delimiter and spacing around the equals sign.
+          elm.attributes[(attr.begin(2) + 1)...(attr.end(2) - 1)] = attr_value
         else
-          # add an attribute to attrubutes (属性文字列の最後に新規の属性を追加する)
-
-          elm.attributes = if elm.attributes != '' && elm.attributes.strip != ''
-                             String.new('') << ' ' << elm.attributes.strip
-                           else
-                             String.new('')
-                           end
-
-          elm.attributes << ' ' << attr_name << '="' << @_attr_value << '"'
-          # elm.attributes << " #{attr_name}=\"#{@_attr_value}\""
+          append_attribute(elm, %(#{attr_name}="#{attr_value}"))
         end
       end
 
       private :edit_attrs_
+
+      def append_attribute(elm, attribute)
+        elm.attributes.sub!(%r{\s*/?\z}) { |ending| " #{attribute}#{ending.strip}" }
+      end
+
+      private :append_attribute
 
       #
       # get attribute value of element (要素の属性値を取得する)
@@ -1494,15 +1450,8 @@ module Meteor
       private :get_attr_value
 
       def get_attr_value_(elm, attr_name)
-        # attribute search pattern (属性検索用パターン)
-        @pattern = Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="([^"]*)"')
-        # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"([^\"]*)\"")
-
-        @res = @pattern.match(elm.attributes)
-
-        return unless @res
-
-        unescape(@res[1])
+        attr = attribute_match(elm, attr_name)
+        unescape(attr[2][1...-1]) if attr && attr[2]
       end
 
       private :get_attr_value_
@@ -1536,6 +1485,14 @@ module Meteor
         end
       end
 
+      def each_attribute(elm)
+        elm.attributes.scan(RE_GET_ATTRS_MAP) do |name, value|
+          yield(name, value[1...-1]) if value
+        end
+      end
+
+      private :each_attribute
+
       #
       # get attribute map (属性マップを取得する)
       # @param [Meteor::Element] elm element (要素)
@@ -1544,8 +1501,8 @@ module Meteor
       def get_attrs(elm)
         attrs = {}
 
-        elm.attributes.scan(RE_GET_ATTRS_MAP) do |a, b|
-          attrs.store(a, unescape(b))
+        each_attribute(elm) do |name, value|
+          attrs.store(name, unescape(value))
         end
 
         attrs
@@ -1605,8 +1562,8 @@ module Meteor
       def get_attr_map(elm)
         attrs = Meteor::AttributeMap.new
 
-        elm.attributes.scan(RE_GET_ATTRS_MAP) do |a, b|
-          attrs.store(a, unescape(b))
+        each_attribute(elm) do |name, value|
+          attrs.store(name, unescape(value))
         end
 
         attrs.recordable = true
@@ -1626,7 +1583,7 @@ module Meteor
         unless elm.cx
           attr_map.map.each do |name, attr|
             if attr_map.changed(name)
-              edit_attrs_(elm, name.to_s, attr.value)
+              edit_attrs_(elm, name.to_s, attr.value.to_s.gsub(RE_ESCAPE_ATTR_MAP, TABLE_FOR_ESCAPE_))
             elsif attr_map.removed(name)
               remove_attrs_(elm, name.to_s)
             end
@@ -1738,11 +1695,8 @@ module Meteor
       end
 
       def remove_attrs_(elm, attr_name)
-        # attribute search pattern (属性検索用パターン)
-        @pattern = Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="[^"]*"\\s?')
-        # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"[^\"]*\"\\s?")
-        # replace attrubute (属性の置換)
-        elm.attributes.sub!(@pattern, '')
+        attr = attribute_match(elm, attr_name)
+        elm.attributes.slice!(attr.begin(0)...attr.end(0)) if attr
       end
 
       private :remove_attrs_
@@ -1789,11 +1743,10 @@ module Meteor
       #
       def cxtag_two(name, id) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
         quote_name(name)
-        @_id = Regexp.quote(id)
+        quote_attribute('id', id)
 
         # CX tag search pattern (CXタグ検索用パターン)
-        # @pattern_cc = "<!--\\s@#{@_name}\\s([^<>]*id=\"#{@_id}\"[^<>]*)-->(((?!(<!--\\s\\/@#{@_name})).)*)<!--\\s\\/@#{@_name}\\s-->" # rubocop:disable Layout/LineLength
-        @pattern_cc = "<!--\\s@#{@_name}\\s([^<>]*id=\"#{@_id}\"[^<>]*)-->(((?!(<!--\\s/@#{@_name})).)*)<!--\\s/@#{@_name}\\s-->" # rubocop:disable Layout/LineLength
+        @pattern_cc = "<!--\\s@#{@_name}(#{@_attr_pattern})-->(((?!(<!--\\s/@#{@_name})).)*)<!--\\s/@#{@_name}\\s-->"
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
         # CX tag search (CXタグ検索)
@@ -1805,7 +1758,7 @@ module Meteor
 
           @elm_.cx = true
           # attrubute (属性)
-          @elm_.attributes = @res[1]
+          @elm_.attributes = @res[1][1..]
           # content (内容)
           @elm_.mixed_content = @res[2]
           # document (全体)
@@ -1831,10 +1784,8 @@ module Meteor
       # @return [Meteor::Element] element (要素)
       #
       def cxtag_one(id)
-        @_id = Regexp.quote(id)
-
-        @pattern_cc = String.new('') << '<!--\\s@([^<>]*)\\s[^<>]*id="' << @_id << '"'
-        # @pattern_cc = "<!--\\s@([^<>]*)\\s[^<>]*id=\"#{@_id}\""
+        quote_attribute('id', id)
+        @pattern_cc = "<!--\\s@([^\\s<>]+)#{@_attr_pattern}-->"
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
 
@@ -1861,7 +1812,7 @@ module Meteor
         # tag replacement pattern (タグ置換パターン)
         @pattern = Meteor::Core::Util::PatternCache.get(elm.pattern)
         # replace tag (タグ置換)
-        @root.document.sub!(@pattern, replace_document)
+        @root.document.sub!(@pattern) { replace_document }
       end
 
       private :replace
@@ -1876,7 +1827,7 @@ module Meteor
             replace(item, '')
           elsif item.copy
             @pattern = Meteor::Core::Util::PatternCache.get(item.pattern)
-            @root.document.sub!(@pattern, item.copy.parser.document_hook)
+            @root.document.sub!(@pattern) { item.copy.parser.document_hook }
             # item.copy.parser.element_cache.clear
             item.copy = nil
           else
@@ -1899,7 +1850,7 @@ module Meteor
       def edit_document_two(elm, _closer)
         # replace tag (タグ置換)
         @pattern = Meteor::Core::Util::PatternCache.get(elm.pattern)
-        @root.document.sub!(@pattern, elm.document)
+        @root.document.sub!(@pattern) { elm.document }
       end
 
       private :edit_document_two

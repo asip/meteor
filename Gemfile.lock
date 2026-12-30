@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    meteor (0.9.50)
+    meteor (0.10.0)
 
 GEM
   remote: https://rubygems.org/

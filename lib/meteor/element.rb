@@ -216,14 +216,10 @@ module Meteor
     # get document (ドキュメントを取得する)
     # @return [String] document (ドキュメント)
     #
-    def document # rubocop:disable Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity,Metrics/AbcSize
+    def document # rubocop:disable Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
       if @document_sync
         @document_sync = false
-        @_mixed_content = if @mixed_content
-                            childless ? Regexp.quote(@mixed_content) : @mixed_content
-                          else
-                            ''
-                          end
+        @_mixed_content = @mixed_content.to_s
         case @parser.doc_type
         when Parser::HTML, Parser::HTML4
           @document = if @cx

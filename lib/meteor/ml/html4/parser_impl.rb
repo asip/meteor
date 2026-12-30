@@ -32,39 +32,6 @@ module Meteor
         # [Array] the type of an input element with a readonly attribute (readonly属性のあるinput要素のタイプ)
         READONLY_TYPE = %w[text password].freeze
 
-        SELECTED_M = '\\sselected\\s|\\sselected$|\\sSELECTED\\s|\\sSELECTED$'
-        # SELECTED_M = [' selected ',' selected',' SELECTED ',' SELECTED']
-        SELECTED_R = 'selected\\s|selected$|SELECTED\\s|SELECTED$'
-        CHECKED_M = '\\schecked\\s|\\schecked$|\\sCHECKED\\s|\\sCHECKED$'
-        # CHECKED_M = [' checked ',' checked',' CHECKED ',' CHECKED']
-        CHECKED_R = 'checked\\s|checked$|CHECKED\\s|CHECKED$'
-        DISABLED_M = '\\sdisabled\\s|\\sdisabled$|\\sDISABLED\\s|\\sDISABLED$'
-        # DISABLED_M = [' disabled ',' disiabled',' DISABLED ',' DISABLED']
-        DISABLED_R = 'disabled\\s|disabled$|DISABLED\\s|DISABLED$'
-        READONLY_M = '\\sreadonly\\s|\\sreadonly$|\\sREADONLY\\s|\\sREADONLY$'
-        # READONLY_M = [' readonly ',' readonly',' READONLY ',' READONLY']
-        READONLY_R = 'readonly\\s|readonly$|READONLY\\s|READONLY$'
-        MULTIPLE_M = '\\smultiple\\s|\\smultiple$|\\sMULTIPLE\\s|\\sMULTIPLE$'
-        # MULTIPLE_M = [' multiple ',' multiple',' MULTIPLE ',' MULTIPLE']
-        MULTIPLE_R = 'multiple\\s|multiple$|MULTIPLE\\s|MULTIPLE$'
-
-        # RE_TRUE = Regexp.new("true")
-        # RE_FALSE = Regexp.new("false")
-
-        GET_ATTRS_MAP2 = '\\s(disabled|readonly|checked|selected|multiple)'
-
-        RE_SELECTED_M = Regexp.new(SELECTED_M)
-        RE_SELECTED_R = Regexp.new(SELECTED_R)
-        RE_CHECKED_M = Regexp.new(CHECKED_M)
-        RE_CHECKED_R = Regexp.new(CHECKED_R)
-        RE_DISABLED_M = Regexp.new(DISABLED_M)
-        RE_DISABLED_R = Regexp.new(DISABLED_R)
-        RE_READONLY_M = Regexp.new(READONLY_M)
-        RE_READONLY_R = Regexp.new(READONLY_R)
-        RE_MULTIPLE_M = Regexp.new(MULTIPLE_M)
-        RE_MULTIPLE_R = Regexp.new(MULTIPLE_R)
-        RE_GET_ATTRS_MAP2 = Regexp.new(GET_ATTRS_MAP2)
-
         # RE_MATCH_TAG = Regexp.new(MATCH_TAG)
 
         #
@@ -171,7 +138,7 @@ module Meteor
 
         def element_one_void(name)
           # void element search pattern (空要素検索用パターン)
-          @pattern_cc = String.new('') << '<' << @_name << '(|\\s[^<>]*)>'
+          @pattern_cc = "<#{@_name}(#{@_attr_pattern})>"
           # @pattern_cc = "<#{@_name}(|\\s[^<>]*)>"
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           @res = @pattern.match(@root.document)
@@ -188,7 +155,7 @@ module Meteor
 
         def element_one_normal(name)
           # normal element search pattern (内容あり要素検索用パターン()
-          @pattern_cc = "<#{@_name}(|\\s[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>"
+          @pattern_cc = normal_element_pattern
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # search of normal element (内容あり要素検索)
@@ -228,7 +195,7 @@ module Meteor
         #
         def element_three(name, attr_name, attr_value, quote = true) # rubocop:disable Style/OptionalBooleanParameter
           quote_name(name)
-          quote_attribute(attr_name, attr_value) if quote
+          quote_attribute(attr_name, attr_value, quote)
 
           # case of void element (空要素の場合(<->内容あり要素の場合))
           if match?(MATCH_TAG, name)
@@ -244,7 +211,7 @@ module Meteor
 
         def element_three_void(name, attr_name, attr_value)
           # void element search pattern (空要素検索パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>"
+          @pattern_cc = "<#{@_name}(#{@_attr_pattern})>"
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # void element search (空要素検索)
@@ -261,14 +228,14 @@ module Meteor
         private :element_three_void
 
         def element_void_three(name)
-          element_void_three_one(name, '"[^<>]*)>')
+          element_void_three_one(name, '>')
         end
 
         private :element_void_three
 
         def element_three_normal(name, attr_name, attr_value)
           # normal element search pattern (内容あり要素検索パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # search of normal element (内容あり要素検索)
@@ -296,7 +263,7 @@ module Meteor
         def element_two(attr_name, attr_value) # rubocop:disable Metrics/MethodLength
           quote_attribute(attr_name, attr_value)
 
-          @pattern_cc = "<([^<>\"]*)\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*>"
+          element_pattern_two
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           @res = @pattern.match(@root.document)
@@ -341,7 +308,7 @@ module Meteor
 
         def element_five_void(name, attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
           # void element search pattern (空要素検索パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>" # rubocop:disable Layout/LineLength
+          @pattern_cc = "<#{@_name}(#{@_attr_pattern})>"
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # void element search (空要素検索)
@@ -364,15 +331,9 @@ module Meteor
 
         private :element_five_void
 
-        def element_void_five(name)
-          element_void_five_one(name, '")[^<>]*)>')
-        end
-
-        private :element_void_five
-
         def element_five_normal(name, attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
           # normal element search pattern (内容あり要素検索パターン)
-          @pattern_cc = "<#{@_name}(\\s[^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>(((?!(#{@_name}[^<>]*>)).)*)<\\/#{@_name}>" # rubocop:disable Layout/LineLength
+          @pattern_cc = normal_element_pattern
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # search of normal element (内容あり要素検索)
@@ -409,7 +370,7 @@ module Meteor
         def element_four(attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
           quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
 
-          @pattern_cc = "<([^<>\"]*)\\s([^<>]*(?:#{@_attr_name1}=\"#{@_attr_value1}\"[^<>]*#{@_attr_name2}=\"#{@_attr_value2}\"|#{@_attr_name2}=\"#{@_attr_value2}\"[^<>]*#{@_attr_name1}=\"#{@_attr_value1}\")[^<>]*)>" # rubocop:disable Layout/LineLength
+          element_pattern_two
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
 
@@ -432,46 +393,31 @@ module Meteor
 
         private :element_four
 
-        def edit_attrs_(elm, attr_name, attr_value) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_SELECTED_M, RE_SELECTED_R)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_MULTIPLE_M, RE_MULTIPLE_R)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            edit_attrs_five(elm, attr_name, attr_value, RE_DISABLED_M, RE_DISABLED_R)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            edit_attrs_five(elm, attr_name, attr_value, RE_CHECKED_M, RE_CHECKED_R)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            edit_attrs_five(elm, attr_name, attr_value, RE_READONLY_M, RE_READONLY_R)
-          else
-            super
+        def boolean_attribute?(elm, attr_name) # rubocop:disable Metrics/CyclomaticComplexity
+          tag = elm.name.downcase
+          case attr_name.downcase
+          when 'selected' then tag == 'option'
+          when 'multiple' then tag == 'select'
+          when 'disabled' then self.class::DISABLE_ELEMENT.include?(tag)
+          when 'checked' then tag == 'input' && match?('radio', get_type(elm))
+          when 'readonly'
+            tag == 'textarea' || (tag == 'input' && match?(READONLY_TYPE, get_type(elm)))
+          end
+        end
+
+        private :boolean_attribute?
+
+        def edit_attrs_(elm, attr_name, attr_value)
+          return super unless boolean_attribute?(elm, attr_name)
+
+          if match?('true', attr_value)
+            append_attribute(elm, attr_name) unless attribute_match(elm, attr_name)
+          elsif match?('false', attr_value)
+            remove_attrs_(elm, attr_name)
           end
         end
 
         private :edit_attrs_
-
-        def edit_attrs_five(elm, attr_name, attr_value, match_p, replace) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if true.equal?(attr_value) || match?('true', attr_value)
-            @res = match_p.match(elm.attributes)
-
-            unless @res
-              elm.attributes = if elm.attributes != '' && elm.attributes.strip != ''
-                                 String.new('') << ' ' << elm.attributes.strip
-                               else
-                                 String.new('')
-                               end
-
-              elm.attributes << ' ' << attr_name
-              # else
-            end
-          elsif false.equal?(attr_value) || match?('false', attr_value)
-            elm.attributes.sub!(replace, '')
-          end
-        end
-
-        private :edit_attrs_five
 
         def edit_document_one(elm)
           edit_document_two(elm, '>')
@@ -479,22 +425,10 @@ module Meteor
 
         private :edit_document_one
 
-        def get_attr_value_(elm, attr_name) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
-          if match?('selected', attr_name) && match?('option', elm.name)
-            get_attr_value_r(elm, RE_SELECTED_M)
-          elsif match?('multiple', attr_name) && match?('select', elm.name)
-            get_attr_value_r(elm, RE_MULTIPLE_M)
-          elsif match?('disabled', attr_name) && match?(DISABLE_ELEMENT, elm.name)
-            get_attr_value_r(elm, RE_DISABLED_M)
-          elsif match?('checked', attr_name) && match?('input', elm.name) && match?('radio', get_type(elm))
-            get_attr_value_r(elm, RE_CHECKED_M)
-          elsif match?('readonly', attr_name) &&
-                (match?('textarea',
-                        elm.name) || (match?('input', elm.name) && match?(READONLY_TYPE, get_type(elm))))
-            get_attr_value_r(elm, RE_READONLY_M)
-          else
-            super
-          end
+        def get_attr_value_(elm, attr_name)
+          return super unless boolean_attribute?(elm, attr_name)
+
+          attribute_match(elm, attr_name) ? 'true' : 'false'
         end
 
         private :get_attr_value_
@@ -505,80 +439,33 @@ module Meteor
             elm.type_value = get_attr_value_(elm, 'TYPE') unless elm.type_value
           end
 
-          elm.type_value
+          elm.type_value.to_s
         end
 
         private :get_type
 
-        def get_attr_value_r(elm, match_p)
-          @res = match_p.match(elm.attributes)
+        def attribute_match(elm, attr_name)
+          return super unless match?(self.class::ATTR_BOOL, attr_name)
 
-          if @res
-            'true'
-          else
-            'false'
+          elm.attributes.scan(RE_GET_ATTRS_MAP) do |name, _value|
+            return Regexp.last_match if name.casecmp?(attr_name)
+          end
+          nil
+        end
+
+        private :attribute_match
+
+        def each_attribute(elm)
+          elm.attributes.scan(RE_GET_ATTRS_MAP) do |name, value|
+            if match?(self.class::ATTR_BOOL, name)
+              yield(name, 'true')
+            elsif value
+              yield(name, value[1...-1])
+            end
           end
         end
 
-        private :get_attr_value_r
-
-        #
-        # get attribute map (属性マップを取得する)
-        # @param [Meteor::Element] elm element (要素)
-        # @return [Hash] attribute map (属性マップ)
-        #
-        def get_attrs(elm)
-          attrs = {}
-
-          elm.attributes.scan(RE_GET_ATTRS_MAP) do |a, b|
-            attrs.store(a, unescape(b))
-          end
-
-          elm.attributes.scan(RE_GET_ATTRS_MAP2) do |a|
-            attrs.store(a[0], 'true')
-          end
-
-          attrs
-        end
-
-        private :get_attrs
-
-        #
-        # get attribute map of element (要素の属性マップを取得する)
-        # @param [Meteor::Element] elm element (要素)
-        # @return [Meteor::AttributeMap] attribute map (属性マップ)
-        #
-        def get_attr_map(elm)
-          attrs = Meteor::AttributeMap.new
-
-          elm.attributes.scan(RE_GET_ATTRS_MAP) do |a, b|
-            attrs.store(a, unescape(b))
-          end
-
-          elm.attributes.scan(RE_GET_ATTRS_MAP2) do |a|
-            attrs.store(a[0], 'true')
-          end
-
-          attrs.recordable = true
-
-          attrs
-        end
-
-        private :get_attr_map
-
-        def remove_attrs_(elm, attr_name)
-          @pattern = if match?(ATTR_BOOL, attr_name)
-                       # attribute search pattern (属性検索用パターン)
-                       Meteor::Core::Util::PatternCache.get(attr_name)
-                     else
-                       # attribute search pattern (属性検索用パターン)
-                       Meteor::Core::Util::PatternCache.get(String.new('') << attr_name << '="[^"]*"\\s?')
-                       # @pattern = Meteor::Core::Util::PatternCache.get("#{attr_name}=\"[^\"]*\"\\s?")
-                     end
-          elm.attributes.sub!(@pattern, '')
-        end
-
-        private :remove_attrs_
+        private :each_attribute
       end
     end
   end

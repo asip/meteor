@@ -190,13 +190,9 @@ module Meteor
         # @param [String] name tag name (タグ名)
         # @param [String] attr_name attribute name (属性名)
         # @param [String] attr_value attribute value (属性値)
-        # @param [true,false] quote quote flag (クオート・フラグ)
         # @return [Meteor::Element] element (要素)
         #
-        def element_three(name, attr_name, attr_value, quote = true) # rubocop:disable Style/OptionalBooleanParameter
-          quote_name(name)
-          quote_attribute(attr_name, attr_value, quote)
-
+        def match_three(name, attr_name, attr_value)
           # case of void element (空要素の場合(<->内容あり要素の場合))
           if match?(MATCH_TAG, name)
             element_three_void(name, attr_name, attr_value)
@@ -207,7 +203,7 @@ module Meteor
           @elm_
         end
 
-        private :element_three
+        private :match_three
 
         def element_three_void(name, attr_name, attr_value)
           # void element search pattern (空要素検索パターン)
@@ -215,7 +211,7 @@ module Meteor
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # void element search (空要素検索)
-          @res = @pattern.match(@root.document)
+          @res = @pattern.match(@search_document)
           if @res
             element_void_three(name)
           else
@@ -239,7 +235,7 @@ module Meteor
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # search of normal element (内容あり要素検索)
-          @res = @pattern.match(@root.document)
+          @res = @pattern.match(@search_document)
 
           @res = element_normal_three_two if !@res && !match?(MATCH_TAG_NNE, name)
 
@@ -255,33 +251,6 @@ module Meteor
         private :element_three_normal
 
         #
-        # get element using attribute(name="value") (属性(属性名="属性値")で検索し、要素を取得する)
-        # @param [String] attr_name attribute name (属性名)
-        # @param [String] attr_value attribute value (属性値)
-        # @return [Meteor::Element] element (要素)
-        #
-        def element_two(attr_name, attr_value) # rubocop:disable Metrics/MethodLength
-          quote_attribute(attr_name, attr_value)
-
-          element_pattern_two
-
-          @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-          @res = @pattern.match(@root.document)
-
-          if @res
-            element_three(@res[1], attr_name, attr_value)
-          else
-            puts(Meteor::Exception::NoSuchElementException.new(attr_name, attr_value).message) if @error_check
-
-            @elm_ = nil
-          end
-
-          @elm_
-        end
-
-        private :element_two
-
-        #
         # get element using tag name and attribute1,2(name="value") (要素のタグ名と属性1・属性2(属性名="属性値")で検索し、要素を取得する)
         # @param [String] name tag name (タグ名)
         # @param [String] attr_name1 attribute name1 (属性名1)
@@ -290,10 +259,7 @@ module Meteor
         # @param [String] attr_value2 attribute value2 (属性値2)
         # @return [Meteor::Element] element (要素)
         #
-        def element_five(name, attr_name1, attr_value1, attr_name2, attr_value2)
-          quote_name(name)
-          quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
-
+        def match_five(name, attr_name1, attr_value1, attr_name2, attr_value2)
           # case of void element (空要素の場合(<->内容あり要素の場合))
           if match?(MATCH_TAG, name)
             element_five_void(name, attr_name1, attr_value1, attr_name2, attr_value2)
@@ -304,7 +270,7 @@ module Meteor
           @elm_
         end
 
-        private :element_five
+        private :match_five
 
         def element_five_void(name, attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
           # void element search pattern (空要素検索パターン)
@@ -312,7 +278,7 @@ module Meteor
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # void element search (空要素検索)
-          @res = @pattern.match(@root.document)
+          @res = @pattern.match(@search_document)
 
           if @res
             element_void_five(name)
@@ -337,7 +303,7 @@ module Meteor
 
           @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
           # search of normal element (内容あり要素検索)
-          @res = @pattern.match(@root.document)
+          @res = @pattern.match(@search_document)
 
           @res = element_normal_five_two if !@res && !match?(MATCH_TAG_NNE, name)
 
@@ -357,41 +323,6 @@ module Meteor
         end
 
         private :element_five_normal
-
-        #
-        # get element using attribute1,2(name="value") (属性1・属性2(属性名="属性値")で検索し、要素を取得する)
-        #
-        # @param [String] attr_name1 attribute name1 (属性名1)
-        # @param [String] attr_value1 attribute value1 (属性値1)
-        # @param [String] attr_name2 attribute name2 (属性名2)
-        # @param [String] attr_value2 attribute value2 (属性値2)
-        # @return [Meteor::Element] element (要素)
-        #
-        def element_four(attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/MethodLength
-          quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
-
-          element_pattern_two
-
-          @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-
-          @res = @pattern.match(@root.document)
-
-          if @res
-            element_five(@res[1], attr_name1, attr_value1, attr_name2, attr_value2)
-          else
-            if @error_check
-              puts(
-                Meteor::Exception::NoSuchElementException.new(attr_name1, attr_value1, attr_name2, attr_value2).message
-              )
-            end
-
-            @elm_ = nil
-          end
-
-          @elm_
-        end
-
-        private :element_four
 
         def boolean_attribute?(elm, attr_name) # rubocop:disable Metrics/CyclomaticComplexity
           tag = elm.name.downcase

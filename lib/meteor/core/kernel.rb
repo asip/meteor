@@ -48,6 +48,12 @@ module Meteor
       # Skip whole quoted values when looking for an attribute in an opening tag.
       PATTERN_QUOTED_VALUE = /"[^"]*"|'[^']*'/.source
       PATTERN_ATTRIBUTES = /(?:[^<>"']|#{PATTERN_QUOTED_VALUE})*/.source
+      RE_ATTRIBUTE_PREFIX = /\A<#{PATTERN_ATTRIBUTES}\z/
+
+      # Avoid an extra search for small documents and values near the start.
+      MIN_SEARCH_BYTES = 4096
+      SEARCH_PREFIX_BYTES = 256
+
       RE_GET_ATTRS_MAP = %r{(?:\A|\s+)([^\s="'<>/]+)(?:\s*=\s*(#{PATTERN_QUOTED_VALUE}))?(?=[\s/]|\z)}
 
       RE_CLEAN_ONE = Regexp.new('<!--\\s@[^<>]*\\s[^<>]*(\\s)*-->')
@@ -404,14 +410,19 @@ module Meteor
       # @param [String] attr_value attribute value (属性値)
       # @param [true,false] quote flag (クオート・フラグ)
       # @return [Meteor::Element] element (要素)
-      def element_three(name, attr_name, attr_value, quote = true) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity,Style/OptionalBooleanParameter
+      def element_three(name, attr_name, attr_value, quote = true) # rubocop:disable Style/OptionalBooleanParameter
         quote_name(name)
         quote_attribute(attr_name, attr_value, quote)
+        match_three(name, attr_name, attr_value)
+      end
 
+      private :element_three
+
+      def match_three(name, attr_name, attr_value) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
         @pattern_cc_one = element_pattern_three
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
-        @res1 = @pattern.match(@root.document)
+        @res1 = @pattern.match(@search_document)
         @res2 = nil
 
         if (@res1 && @res1[1]) || !@res1
@@ -457,7 +468,7 @@ module Meteor
         @elm_
       end
 
-      private :element_three
+      private :match_three
 
       def element_pattern_three
         "<#{@_name}(#{@_attr_pattern})/>|#{normal_element_pattern}"
@@ -542,7 +553,7 @@ module Meteor
         return nil if @sbuf.length == ZERO || @cnt != ZERO
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-        @res = @pattern.match(@root.document)
+        @res = @pattern.match(@search_document)
 
         @res
       end
@@ -615,61 +626,16 @@ module Meteor
         element_pattern_two
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-        @res = @pattern.match(@root.document)
+        @res = @pattern.match(@search_document)
 
         if @res
-          element_three(@res[1], attr_name, attr_value)
+          @_name = Regexp.quote(@res[1])
+          match_three(@res[1], attr_name, attr_value)
         else
           puts(Meteor::Exception::NoSuchElementException.new(attr_name, attr_value).message) if @error_check
 
           @elm_ = nil
         end
-
-        #         @pattern_cc_one = "<([^<>\"]*)(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)\\/>|<([^<>\"]*)(\\s[^<>]*#{@_attr_name}=\"#{@_attr_value}\"[^<>]*)>(((?!(\\3[^<>]*>)).)*)<\\/\\3>" # rubocop:disable Layout/LineLength
-        #
-        #         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
-        #         @res1 = @pattern.match(@root.document)
-        #
-        #         if @res1 && @res1[1] || !@res1
-        #           @res2 = element_normal_two_two
-        #           @pattern_cc_two = @pattern_cc
-        #
-        #           # puts @res2.captures.length
-        #           # puts @res2.regexp.to_s
-        #         end
-        #
-        #         if @res1 && @res2
-        #           if @res1.begin(0) < @res2.begin(0)
-        #             @res = @res1
-        #             # @pattern_cc = @pattern_cc_one
-        #             if @res[1]
-        #               element_void_two
-        #             else
-        #               element_normal_two_one
-        #             end
-        #           elsif @res1.begin(0) > @res2.begin(0)
-        #             @res = @res2
-        #             # @pattern_cc = @pattern_cc_two
-        #             element_normal_two_one
-        #           end
-        #         elsif @res1 && !@res2
-        #           @res = @res1
-        #           # @pattern_cc = @pattern_cc_one
-        #           if @res[1]
-        #             element_void_two
-        #           else
-        #             element_normal_two_one
-        #           end
-        #         elsif @res2 && !@res1
-        #           @res = @res2
-        #           # @pattern_cc = @pattern_cc_two
-        #           element_normal_two_one
-        #         else
-        #           if @error_check
-        #             puts Meteor::Exception::NoSuchElementException.new(attr_name, attr_value).message
-        #           end
-        #           @elm_ = nil
-        #         end
 
         @elm_
       end
@@ -678,6 +644,7 @@ module Meteor
 
       def quote_name(name)
         @_name = Regexp.quote(name)
+        @search_document = @root.document
         @_attr_pattern = "(?:\\s#{PATTERN_ATTRIBUTES})?"
       end
 
@@ -686,9 +653,46 @@ module Meteor
       def quote_attribute(attr_name, attr_value, quote = true) # rubocop:disable Style/OptionalBooleanParameter
         value = quote ? Regexp.quote(attr_value) : attr_value
         @_attr_pattern = "#{attribute_pattern(attr_name, value)}\\s#{PATTERN_ATTRIBUTES}"
+        @search_document = attribute_document(attr_name, attr_value, value) if quote
       end
 
       private :quote_attribute
+
+      # A unique literal value bounds the search to its opening tag. Only skip
+      # the prefix when the text before the opening quote is balanced: a '<'
+      # inside a quoted value may otherwise hide the real start of the tag.
+      def attribute_document(name, value, quoted_value)
+        doc = @root.document
+        return doc unless literal_search?(doc, name) && value.is_a?(String) && value.ascii_only?
+        return doc if doc.byteslice(0, SEARCH_PREFIX_BYTES).include?(value)
+
+        tag_suffix(doc, /["']#{quoted_value}["']/)
+      end
+
+      private :attribute_document
+
+      # Leave encoding checks to the original regexp for non-ASCII selectors.
+      def literal_search?(doc, name)
+        doc.respond_to?(:byteindex) && doc.bytesize >= MIN_SEARCH_BYTES &&
+          @_attr_pattern.ascii_only? && @_name.to_s.ascii_only? &&
+          !name.to_s.match?(/[<"']/) && !@_name.to_s.include?('<')
+      end
+
+      private :literal_search?
+
+      def tag_suffix(doc, literal)
+        pos = doc.byteindex(literal)
+        return '' unless pos
+        # Scanning the rest to prove uniqueness costs more than matching a short prefix.
+        return doc if pos < doc.bytesize / 16 || doc.byteindex(literal, pos + 1)
+
+        start = doc.byterindex('<', pos)
+        return doc unless start && RE_ATTRIBUTE_PREFIX.match?(doc.byteslice(start...pos))
+
+        doc.byteslice(start..)
+      end
+
+      private :tag_suffix
 
       # Use non-capturing groups to keep the element and content capture numbers unchanged.
       def attribute_pattern(name, value)
@@ -834,14 +838,19 @@ module Meteor
       # @param [String] attr_value2 attribute value2 (属性値2)
       # @return [Meteor::Element] element (要素)
       #
-      def element_five(name, attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
+      def element_five(name, attr_name1, attr_value1, attr_name2, attr_value2)
         quote_name(name)
         quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
+        match_five(name, attr_name1, attr_value1, attr_name2, attr_value2)
+      end
 
+      private :element_five
+
+      def match_five(name, attr_name1, attr_value1, attr_name2, attr_value2) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
         @pattern_cc_one = element_pattern_three
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc_one)
-        @res1 = @pattern.match(@root.document)
+        @res1 = @pattern.match(@search_document)
         @res2 = nil
 
         if (@res1 && @res1[1]) || !@res1
@@ -890,12 +899,18 @@ module Meteor
         @elm_
       end
 
-      private :element_five
+      private :match_five
 
       def quote_attribute_one_two(attr_name1, attr_value1, attr_name2, attr_value2)
-        first = attribute_pattern(attr_name1, Regexp.quote(attr_value1))
-        second = attribute_pattern(attr_name2, Regexp.quote(attr_value2))
+        value1 = Regexp.quote(attr_value1)
+        first = attribute_pattern(attr_name1, value1)
+        value2 = Regexp.quote(attr_value2)
+        second = attribute_pattern(attr_name2, value2)
         @_attr_pattern = "#{first}#{second}\\s#{PATTERN_ATTRIBUTES}"
+        @search_document = attribute_document(attr_name1, attr_value1, value1)
+        return unless @search_document.equal?(@root.document)
+
+        @search_document = attribute_document(attr_name2, attr_value2, value2)
       end
 
       private :quote_attribute_one_two
@@ -965,7 +980,7 @@ module Meteor
         return nil if @sbuf.length == ZERO || @cnt != ZERO
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-        @res = @pattern.match(@root.document)
+        @res = @pattern.match(@search_document)
 
         @res
       end
@@ -992,11 +1007,11 @@ module Meteor
         element_pattern_two
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
-        @res = @pattern.match(@root.document)
+        @res = @pattern.match(@search_document)
 
         if @res
-          # @elm_ = element_five(@res[1], attr_name1, attr_value1,attr_name2, attr_value2)
-          element_five(@res[1], attr_name1, attr_value1, attr_name2, attr_value2)
+          @_name = Regexp.quote(@res[1])
+          match_five(@res[1], attr_name1, attr_value1, attr_name2, attr_value2)
         else
           if @error_check
             puts(
@@ -1015,11 +1030,11 @@ module Meteor
       def create_element_pattern # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
         @position = 0
 
-        while (@res = @pattern.match(@root.document, @position)) || @cnt > ZERO
+        while (@res = @pattern.match(@search_document, @position)) || @cnt > ZERO
           if @res
             if @cnt > ZERO
               @position2 = @res.end(0)
-              @res = @pattern_two.match(@root.document, @position)
+              @res = @pattern_two.match(@search_document, @position)
 
               if @res # rubocop:disable Metrics/BlockNesting
                 @position = @res.end(0)
@@ -1051,7 +1066,7 @@ module Meteor
           else
             break if @cnt == ZERO
 
-            @res = @pattern_two.match(@root.document, @position)
+            @res = @pattern_two.match(@search_document, @position)
 
             break unless @res
 
@@ -1232,7 +1247,7 @@ module Meteor
         end
       end
 
-      def elements_(*args) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity
+      def elements_(*args) # rubocop:disable Metrics/AbcSize,Metrics/CyclomaticComplexity,Metrics/MethodLength
         elm_arr = []
 
         @on_search = true
@@ -1258,48 +1273,41 @@ module Meteor
 
         @pattern = Meteor::Core::Util::PatternCache.get(@pattern_cc)
 
-        @position = 0
-
-        while (@res = @pattern.match(@root.document, @position))
-          @position = @res.end(0)
-          # puts @res[0]
-          # if @res
-          case args.size
-          when ONE
-            if @elm_.normal
-              element_normal_one(@elm_.name)
-            else
-              element_void_one(@elm_.name)
-            end
-          when TWO, THREE
-            if @elm_.normal
-              element_normal_three_one(@elm_.name)
-            else
-              element_void_three(@elm_.name)
-            end
-
-          when FOUR, FIVE
-            if @elm_.normal
-              element_normal_five_one(@elm_.name)
-            else
-              element_void_five(@elm_.name)
-            end
+        # Let scan advance through the string. Converting each match to a character
+        # offset and back repeatedly traverses the prefix of a multibyte document.
+        first = @elm_
+        @search_document&.scan(@pattern) do |captures|
+          if args.size == ONE
+            @res = Regexp.last_match
+            first.normal ? element_normal_one(first.name) : element_void_one(first.name)
+          else
+            @elm_ = scanned_element(first, captures, Regexp.last_match(0))
           end
-
           @elm_.pattern = Regexp.quote(@elm_.document)
           elm_arr << @elm_
-
           @element_cache.store(@elm_.object_id, @elm_)
-
-          # else
-          #  break
-          # end
         end
 
         @on_search = false
 
         elm_arr
       end
+
+      # The search pattern is already known. Building it again for each
+      # element would be wasted since each edit uses the literal match.
+      def scanned_element(first, captures, document)
+        # The nested pattern also captures the end of the opening tag at index 0.
+        captures.shift if captures.length == THREE
+        elm = Meteor::Element.new(first.name)
+        elm.normal = first.normal
+        elm.attributes = captures[0]
+        elm.mixed_content = captures[1] if first.normal
+        elm.document = document
+        elm.parser = self
+        elm
+      end
+
+      private :scanned_element
 
       #
       # get elements using selector like CSS3 (CSS3のようにセレクタを用いて要素を取得する)

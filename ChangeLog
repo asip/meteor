@@ -1,3 +1,7 @@
+== 0.10.1 / 2026-12-30 Yasumasa Ashida <ys.ashida@gmail.com>
+
+* Speed up element lookups and CSS searches in large templates (Thx @pollenkun)
+
 == 0.10.0 / 2026-12-30 Yasumasa Ashida <ys.ashida@gmail.com>
 
 * Support Single quatation (Thx @pollenkun)
